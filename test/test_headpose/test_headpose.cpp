@@ -99,6 +99,16 @@ void test_calibration_sets_offset() {
     TEST_ASSERT_EQUAL(HeadState::Right, feed(hp, t, 2, true, 0.7f));
 }
 
+void test_calibration_ignores_outliers() {
+    HeadPose hp(fastParams());
+    uint32_t t = 0;
+    hp.startCalibration(t, 1000);
+    const float vals[] = {0.10f, 0.12f, 0.9f, 0.11f, -0.7f, 0.10f, 0.12f, 0.11f, 0.10f, 0.12f, 0.11f};
+    for (float v : vals) { hp.update(t, true, v); t += 100; }
+    TEST_ASSERT_FALSE(hp.calibrating());
+    TEST_ASSERT_FLOAT_WITHIN(0.011f, 0.11f, hp.yaw0());
+}
+
 void test_calibration_restarts_without_face() {
     HeadPose hp(fastParams());
     uint32_t t = 0;
@@ -141,6 +151,7 @@ int main() {
     RUN_TEST(test_face_lost_holds_then_releases);
     RUN_TEST(test_nan_yaw_counts_as_lost);
     RUN_TEST(test_calibration_sets_offset);
+    RUN_TEST(test_calibration_ignores_outliers);
     RUN_TEST(test_calibration_restarts_without_face);
     RUN_TEST(test_invert_swaps_sides);
     RUN_TEST(test_ema_smoothing);

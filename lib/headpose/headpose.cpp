@@ -1,5 +1,6 @@
 #include "headpose.h"
 
+#include <algorithm>
 #include <cmath>
 
 const char *headStateName(HeadState s) {
@@ -23,7 +24,6 @@ void HeadPose::startCalibration(uint32_t nowMs, uint32_t durationMs) {
     calibrating_ = true;
     calStartMs_ = nowMs;
     calDurationMs_ = durationMs;
-    calSum_ = 0.0;
     calCount_ = 0;
     resetTracking();
 }
@@ -57,13 +57,12 @@ HeadState HeadPose::update(uint32_t nowMs, bool hasFace, float yawRaw) {
     if (hasFace && std::isnan(yawRaw)) hasFace = false;
 
     if (calibrating_) {
-        if (hasFace) {
-            calSum_ += yawRaw;
-            calCount_++;
-        }
+        if (hasFace && calCount_ < CAL_MAX) calSamples_[calCount_++] = yawRaw;
         if (nowMs - calStartMs_ >= calDurationMs_) {
             if (calCount_ >= p_.minCalSamples) {
-                yaw0_ = static_cast<float>(calSum_ / calCount_);
+                float *b = calSamples_, *e = calSamples_ + calCount_, *mid = b + calCount_ / 2;
+                std::nth_element(b, mid, e);
+                yaw0_ = *mid; // median: robust against single bad landmark frames
                 calibrating_ = false;
             } else {
                 startCalibration(nowMs, calDurationMs_); // no face seen yet: try again

@@ -26,7 +26,7 @@ class HeadPose {
 public:
     explicit HeadPose(const HeadPoseParams &p = HeadPoseParams());
 
-    // Average yaw_raw over durationMs while the user looks straight ahead -> yaw0.
+    // Median of yaw_raw over durationMs while the user looks straight ahead -> yaw0.
     void startCalibration(uint32_t nowMs, uint32_t durationMs);
 
     // Feed one frame. yawRaw is ignored when hasFace is false; a NAN yawRaw counts as no face.
@@ -58,6 +58,7 @@ private:
     bool calibrating_ = false;
     uint32_t calStartMs_ = 0;
     uint32_t calDurationMs_ = 0;
-    double calSum_ = 0.0;
+    static constexpr int CAL_MAX = 64;
+    float calSamples_[CAL_MAX] = {};
     uint32_t calCount_ = 0;
 };

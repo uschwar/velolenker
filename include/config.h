@@ -11,7 +11,7 @@ constexpr float EMA_ALPHA = 0.5f;       // smoothing, higher = faster but noisie
 constexpr uint8_t CONFIRM_FRAMES = 2;   // frames before a state change
 constexpr uint32_t LOST_HOLD_MS = 400;  // keep state after the face is lost
 constexpr int MIN_FACE_WIDTH = 50;      // px, smaller faces are ignored
-constexpr bool INVERT_YAW = false;      // swap left/right
+constexpr bool INVERT_YAW = true;       // swap left/right (true: unmirrored image, user's left = +yaw_raw)
 constexpr uint32_t CAL_MS = 2000;       // start-up calibration duration
 
 // ---- Camera --------------------------------------------------------------
