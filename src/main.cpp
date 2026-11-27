@@ -10,6 +10,20 @@
 static HeadPose s_pose;
 static volatile float s_avgDetectMs = 0;
 static volatile bool s_visionOk = false;
+static volatile float s_brightness = 0;
+
+// Mean luma (0..255) of a sparse pixel sample; tells a black/blank image apart from "no face".
+static float frameBrightness(const camera_fb_t *fb) {
+    const uint8_t *p = fb->buf;
+    const size_t pixels = fb->len / 2;
+    uint32_t sum = 0, n = 0;
+    for (size_t i = 0; i < pixels; i += 97, n++) {
+        const uint16_t v = (p[2 * i] << 8) | p[2 * i + 1]; // RGB565, big-endian
+        const uint32_t r = (v >> 11) << 3, g = ((v >> 5) & 0x3F) << 2, b = (v & 0x1F) << 3;
+        sum += (r * 77 + g * 150 + b * 29) >> 8;
+    }
+    return n ? (float)sum / n : 0;
+}
 
 static HeadPoseParams makeParams() {
     HeadPoseParams p;
@@ -20,6 +34,25 @@ static HeadPoseParams makeParams() {
     p.lostHoldMs = LOST_HOLD_MS;
     p.invertYaw = INVERT_YAW;
     return p;
+}
+
+// Dump the frame as 2x-downsampled greyscale hex rows, framed by "#FRAME w h" / "#END".
+static void dumpFrame(const camera_fb_t *fb) {
+    const int w = fb->width / 2, h = fb->height / 2;
+    Serial.printf("#FRAME %d %d\n", w, h);
+    char line[2 * 400 + 2];
+    for (int y = 0; y < h; y++) {
+        int k = 0;
+        for (int x = 0; x < w; x++) {
+            const size_t i = (size_t)(2 * y) * fb->width + 2 * x;
+            const uint16_t v = (fb->buf[2 * i] << 8) | fb->buf[2 * i + 1];
+            const uint32_t r = (v >> 11) << 3, g = ((v >> 5) & 0x3F) << 2, b = (v & 0x1F) << 3;
+            k += sprintf(line + k, "%02x", (unsigned)((r * 77 + g * 150 + b * 29) >> 8));
+        }
+        line[k++] = '\n';
+        Serial.write((const uint8_t *)line, k);
+    }
+    Serial.println("#END");
 }
 
 // Camera + detection + head pose, pinned to core 1.
@@ -44,6 +77,11 @@ static void visionTask(void *) {
         const uint32_t t0 = millis();
         const FaceResult face = faceDetect(fb);
         const uint32_t t1 = millis();
+        s_brightness = frameBrightness(fb);
+        if (g_flags.dumpFrame) {
+            g_flags.dumpFrame = false;
+            dumpFrame(fb);
+        }
         cameraRelease(fb); // give the buffer back as early as possible
 
         s_avgDetectMs = s_avgDetectMs == 0 ? (t1 - t0) : 0.9f * s_avgDetectMs + 0.1f * (t1 - t0);
@@ -74,7 +112,7 @@ void setup() {
     Serial.println();
     Serial.println("# velolenker starting (serial debug build, no BLE)");
     statusInit();
-    statusLogMemory(0);
+    statusLogMemory(0, 0);
 
     if (!cameraInit()) {
         Serial.println("# halted: camera init failed");
@@ -82,7 +120,7 @@ void setup() {
     }
     faceInit();
     s_pose = HeadPose(makeParams());
-    statusLogMemory(0);
+    statusLogMemory(0, 0);
     statusPrintHeader();
 
     s_visionOk = true;
@@ -96,7 +134,7 @@ void loop() {
     statusLedTick(now);
     if (now - lastMemLog >= HEAP_LOG_MS) {
         lastMemLog = now;
-        if (s_visionOk) statusLogMemory(s_avgDetectMs);
+        if (s_visionOk) statusLogMemory(s_avgDetectMs, s_brightness);
     }
     delay(10);
 }

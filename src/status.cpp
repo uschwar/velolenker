@@ -15,7 +15,7 @@ const char *outputModeName(OutputMode m) {
 }
 
 static void printHelp() {
-    Serial.println("# commands: c=recalibrate  t=test mode on/off  m=cycle output mode  ?=help");
+    Serial.println("# commands: c=recalibrate  t=test mode on/off  m=cycle output mode  f=dump frame  ?=help");
 }
 
 void statusInit() {
@@ -46,6 +46,9 @@ void statusPollSerial() {
             Serial.printf("# output mode %s\n", outputModeName(m));
             break;
         }
+        case 'f':
+            g_flags.dumpFrame = true;
+            break;
         case '?':
         case 'h':
             printHelp();
@@ -80,8 +83,8 @@ void statusPrintFrame(uint32_t tMs, float fps, bool face, int faceW, float yawRa
                   isnan(yawRaw) ? 0.0f : yawRaw, yawS, headStateName(state), ble ? 1 : 0);
 }
 
-void statusLogMemory(float avgDetectMs) {
-    Serial.printf("# heap free=%u min=%u largest=%u | psram free=%u min=%u | detect avg %.0f ms\n",
+void statusLogMemory(float avgDetectMs, float brightness) {
+    Serial.printf("# heap free=%u min=%u largest=%u | psram free=%u min=%u | detect avg %.0f ms | brightness %.0f\n",
                   ESP.getFreeHeap(), ESP.getMinFreeHeap(), ESP.getMaxAllocHeap(), ESP.getFreePsram(),
-                  ESP.getMinFreePsram(), avgDetectMs);
+                  ESP.getMinFreePsram(), avgDetectMs, brightness);
 }
