@@ -13,3 +13,13 @@ pio run -e esp32cam -t upload   # Flashen über ESP32-CAM-MB
 pio device monitor              # Serial, 115200 Baud
 pio test -e native              # Logik-Tests auf dem Host
 ```
+
+## Serial-Debug (115200 Baud)
+
+Pro Frame eine CSV-Zeile: `t_ms,fps,face,face_w,yaw_raw,yaw_s,state,ble`.
+Zeilen mit `#` sind Meldungen (Kalibrierung, Heap/PSRAM alle 10 s, Erkennungszeit).
+
+Befehle: `c` neu kalibrieren · `t` Testmodus · `m` Ausgabemodus · `?` Hilfe
+
+Nach dem Start 2 s geradeaus schauen (LED blinkt schnell) – das ist die Kalibrierung.
+Zeigt Kopf nach links `yaw_s` positiv statt negativ, `INVERT_YAW` oder `CAM_HMIRROR` in `include/config.h` umstellen.

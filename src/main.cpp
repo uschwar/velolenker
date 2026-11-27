@@ -1,0 +1,102 @@
+#include <Arduino.h>
+#include <math.h>
+
+#include "camera.h"
+#include "config.h"
+#include "face.h"
+#include "headpose.h"
+#include "status.h"
+
+static HeadPose s_pose;
+static volatile float s_avgDetectMs = 0;
+static volatile bool s_visionOk = false;
+
+static HeadPoseParams makeParams() {
+    HeadPoseParams p;
+    p.enterTh = ENTER_TH;
+    p.exitTh = EXIT_TH;
+    p.emaAlpha = EMA_ALPHA;
+    p.confirmFrames = CONFIRM_FRAMES;
+    p.lostHoldMs = LOST_HOLD_MS;
+    p.invertYaw = INVERT_YAW;
+    return p;
+}
+
+// Camera + detection + head pose, pinned to core 1.
+static void visionTask(void *) {
+    uint32_t lastFrameMs = millis();
+    float fps = 0;
+    s_pose.startCalibration(millis(), CAL_MS);
+    Serial.println("# calibrating, look straight ahead");
+
+    for (;;) {
+        if (g_flags.recalibrate) {
+            g_flags.recalibrate = false;
+            s_pose.startCalibration(millis(), CAL_MS);
+        }
+
+        camera_fb_t *fb = cameraGrab();
+        if (!fb) {
+            Serial.println("# WARN: frame grab failed");
+            vTaskDelay(pdMS_TO_TICKS(50));
+            continue;
+        }
+        const uint32_t t0 = millis();
+        const FaceResult face = faceDetect(fb);
+        const uint32_t t1 = millis();
+        cameraRelease(fb); // give the buffer back as early as possible
+
+        s_avgDetectMs = s_avgDetectMs == 0 ? (t1 - t0) : 0.9f * s_avgDetectMs + 0.1f * (t1 - t0);
+
+        const float yawRaw = face.found ? computeYawRaw(face.eyeLeftX, face.eyeRightX, face.noseX) : NAN;
+        const bool wasCalibrating = s_pose.calibrating();
+        const HeadState state = s_pose.update(t1, face.found, yawRaw);
+        if (wasCalibrating && !s_pose.calibrating())
+            Serial.printf("# calibration done, yaw0=%.3f\n", s_pose.yaw0());
+
+        const uint32_t now = millis();
+        const uint32_t dt = now - lastFrameMs;
+        lastFrameMs = now;
+        if (dt > 0) fps = fps == 0 ? 1000.0f / dt : 0.8f * fps + 0.2f * (1000.0f / dt);
+
+        // No BLE yet: treat as "connected" for the LED.
+        if (s_pose.calibrating()) statusSetLed(LedPattern::FastBlink);
+        else statusSetLed(face.found ? LedPattern::On : LedPattern::Off);
+
+        statusPrintFrame(now, fps, face.found, face.width, yawRaw, s_pose.yawSmoothed(), state, false);
+        vTaskDelay(1); // let loop() (serial commands, LED) run
+    }
+}
+
+void setup() {
+    Serial.begin(SERIAL_BAUD);
+    delay(200);
+    Serial.println();
+    Serial.println("# velolenker starting (serial debug build, no BLE)");
+    statusInit();
+    statusLogMemory(0);
+
+    if (!cameraInit()) {
+        Serial.println("# halted: camera init failed");
+        return; // loop() keeps blinking slowly
+    }
+    faceInit();
+    s_pose = HeadPose(makeParams());
+    statusLogMemory(0);
+    statusPrintHeader();
+
+    s_visionOk = true;
+    xTaskCreatePinnedToCore(visionTask, "vision", 16384, nullptr, 1, nullptr, 1); // same prio as loop()
+}
+
+void loop() {
+    static uint32_t lastMemLog = 0;
+    const uint32_t now = millis();
+    statusPollSerial();
+    statusLedTick(now);
+    if (now - lastMemLog >= HEAP_LOG_MS) {
+        lastMemLog = now;
+        if (s_visionOk) statusLogMemory(s_avgDetectMs);
+    }
+    delay(10);
+}
