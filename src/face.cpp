@@ -27,10 +27,21 @@ FaceResult faceDetect(const camera_fb_t *fb) {
     std::list<dl::detect::result_t> &candidates = s1->infer(buf, shape);
     std::list<dl::detect::result_t> &results = s2->infer(buf, shape, candidates);
 
+    r.candidates = candidates.size();
+    int k = 0;
+    for (const auto &c : candidates) {
+        if (k >= FaceResult::MAX_CAND) break;
+        if (c.box.size() < 4) continue;
+        for (int j = 0; j < 4; j++) r.candBox[k][j] = c.box[j];
+        r.candScore[k++] = c.score;
+    }
+    r.results = results.size();
+
     int bestW = 0;
     for (const auto &p : results) {
         if (p.box.size() < 4 || p.keypoint.size() < 10) continue;
         const int w = p.box[2] - p.box[0];
+        if (w > r.widestAny) r.widestAny = w;
         if (w < MIN_FACE_WIDTH || w <= bestW) continue;
         bestW = w;
         r.found = true;

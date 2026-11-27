@@ -73,14 +73,14 @@ void statusLedTick(uint32_t nowMs) {
 }
 
 void statusPrintHeader() {
-    if (DEBUG_SERIAL) Serial.println("t_ms,fps,face,face_w,yaw_raw,yaw_s,state,ble");
+    if (DEBUG_SERIAL) Serial.println("t_ms,fps,face,face_w,yaw_raw,yaw_s,state,ble,cand,res,w_any");
 }
 
 void statusPrintFrame(uint32_t tMs, float fps, bool face, int faceW, float yawRaw, float yawS,
-                      HeadState state, bool ble) {
+                      HeadState state, bool ble, int cand, int res, int widestAny) {
     if (!DEBUG_SERIAL) return;
-    Serial.printf("%lu,%.1f,%d,%d,%.3f,%.3f,%s,%d\n", (unsigned long)tMs, fps, face ? 1 : 0, faceW,
-                  isnan(yawRaw) ? 0.0f : yawRaw, yawS, headStateName(state), ble ? 1 : 0);
+    Serial.printf("%lu,%.1f,%d,%d,%.3f,%.3f,%s,%d,%d,%d,%d\n", (unsigned long)tMs, fps, face ? 1 : 0, faceW,
+                  isnan(yawRaw) ? 0.0f : yawRaw, yawS, headStateName(state), ble ? 1 : 0, cand, res, widestAny);
 }
 
 void statusLogMemory(float avgDetectMs, float brightness) {

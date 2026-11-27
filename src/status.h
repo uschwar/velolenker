@@ -21,6 +21,6 @@ void statusSetLed(LedPattern p);
 void statusLedTick(uint32_t nowMs);      // call often from loop()
 void statusPrintHeader();
 void statusPrintFrame(uint32_t tMs, float fps, bool face, int faceW, float yawRaw, float yawS,
-                      HeadState state, bool ble);
+                      HeadState state, bool ble, int cand, int res, int widestAny);
 void statusLogMemory(float avgDetectMs, float brightness);
 const char *outputModeName(OutputMode m);

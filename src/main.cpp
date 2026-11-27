@@ -37,7 +37,7 @@ static HeadPoseParams makeParams() {
 }
 
 // Dump the frame as 2x-downsampled greyscale hex rows, framed by "#FRAME w h" / "#END".
-static void dumpFrame(const camera_fb_t *fb) {
+static void dumpFrame(const camera_fb_t *fb, const FaceResult &face) {
     const int w = fb->width / 2, h = fb->height / 2;
     Serial.printf("#FRAME %d %d\n", w, h);
     char line[2 * 400 + 2];
@@ -52,6 +52,9 @@ static void dumpFrame(const camera_fb_t *fb) {
         line[k++] = '\n';
         Serial.write((const uint8_t *)line, k);
     }
+    for (int k = 0; k < face.candidates && k < FaceResult::MAX_CAND; k++)
+        Serial.printf("#CAND %d %d %d %d %.2f\n", face.candBox[k][0], face.candBox[k][1], face.candBox[k][2],
+                      face.candBox[k][3], face.candScore[k]);
     Serial.println("#END");
 }
 
@@ -80,7 +83,7 @@ static void visionTask(void *) {
         s_brightness = frameBrightness(fb);
         if (g_flags.dumpFrame) {
             g_flags.dumpFrame = false;
-            dumpFrame(fb);
+            dumpFrame(fb, face);
         }
         cameraRelease(fb); // give the buffer back as early as possible
 
@@ -101,7 +104,8 @@ static void visionTask(void *) {
         if (s_pose.calibrating()) statusSetLed(LedPattern::FastBlink);
         else statusSetLed(face.found ? LedPattern::On : LedPattern::Off);
 
-        statusPrintFrame(now, fps, face.found, face.width, yawRaw, s_pose.yawSmoothed(), state, false);
+        statusPrintFrame(now, fps, face.found, face.width, yawRaw, s_pose.yawSmoothed(), state, false,
+                         face.candidates, face.results, face.widestAny);
         vTaskDelay(1); // let loop() (serial commands, LED) run
     }
 }
