@@ -4,3 +4,4 @@
 .venv/
 .pio-core/
 live*.log
+guided.log
