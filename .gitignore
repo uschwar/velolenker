@@ -3,5 +3,8 @@
 *.pyc
 .venv/
 .pio-core/
-live*.log
-guided.log
+
+# Serial logs and frame dumps can contain camera images of the user
+*.log
+log.txt
+*.pgm

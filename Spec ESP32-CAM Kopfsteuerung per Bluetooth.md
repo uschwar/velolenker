@@ -1,6 +1,6 @@
 # Spec: ESP32-CAM Kopfsteuerung per Bluetooth
 
-Nov 27, 2026 · @Ulrich
+Nov 27, 2026
 
 ## Ziel und Funktionsumfang
 
@@ -68,11 +68,20 @@ Kamera und Erkennung laufen als FreeRTOS-Task auf Core 1; der BLE-Stack bleibt a
 | `camera.cpp/.h` | Kamera-Init mit AI-Thinker-Pins, Bild holen |
 | `face.cpp/.h` | ESP-DL-Aufruf, grösstes Gesicht, Landmarken |
 | `headpose.cpp/.h` | yaw, Glättung, Kalibrierung, Zustandsmaschine; ohne Hardware-Abhängigkeit, testbar |
-| `ble_output.cpp/.h` | BLE-Tastatur, HOLD/TAP/TAP\_REPEAT, releaseAll |
+| `ble_output.cpp/.h` | BLE-Tastatur, HOLD/TAP/TAP\_REPEAT, releaseAll (noch nicht umgesetzt) |
 | `status.cpp/.h` | LED-Muster, Serial-Ausgabe und -Befehle |
 | `main.cpp` | Setup und Hauptschleife |
 
-&#91;embedded content: Zustandsmaschine · 3 Zustände, Hysterese\]
+```mermaid
+stateDiagram-v2
+    [*] --> NEUTRAL
+    NEUTRAL --> LINKS: yaw_s < -ENTER_TH
+    LINKS --> NEUTRAL: yaw_s > -EXIT_TH
+    NEUTRAL --> RECHTS: yaw_s > ENTER_TH
+    RECHTS --> NEUTRAL: yaw_s < EXIT_TH
+    LINKS --> RECHTS: yaw_s > ENTER_TH
+    RECHTS --> LINKS: yaw_s < -ENTER_TH
+```
 
 In NEUTRAL wird nichts gedrückt; nur eine deutliche Drehung führt nach LINKS oder RECHTS, und erst eine klare Rückdrehung zurück.
 
@@ -131,7 +140,7 @@ Alle Parameter stehen gesammelt in `config.h`. Die Startwerte sind Schätzungen 
 | `CONFIRM_FRAMES` | 2 | Frames bis zum Zustandswechsel |
 | `LOST_HOLD_MS` | 400 ms | Zustand halten nach Gesichtsverlust |
 | `MIN_FACE_WIDTH` | 50 px | Kleinere Gesichter ignorieren |
-| `INVERT_YAW` | false | Links/rechts vertauschen |
+| `INVERT_YAW` | true | Links/rechts vertauschen (true: ungespiegeltes Kamerabild) |
 | `CAL_MS` | 2000 ms | Dauer der Startkalibrierung |
 | `FRAME_SIZE` | `FRAMESIZE_QVGA` | Kameraauflösung |
 | `BLE_NAME` | `HeadControl` | Gerätename beim Koppeln |
